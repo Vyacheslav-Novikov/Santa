@@ -6,9 +6,14 @@ const wishForm = $('wish-form');
 const resultForm = $('result-form');
 const wishInput = $('wish');
 const resultInput = $('result-code');
+const playerSelect = $('player');
+const inviteRetry = $('retry-invite');
+const sendLabel = $('wish-submit-label');
 const tabs = [$('wish-tab'), $('result-tab')];
 const demo = window.santaDemo;
 const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
+const pendingCodeKey = !demo && invite ? 'santa-code:' + invite : null;
+const REQUEST_TIMEOUT = 6_500;
 let pendingWish;
 let lastStatus;
 
@@ -22,20 +27,57 @@ const messages = {
   unavailable: 'Почта временно недоступна. Попробуй ещё раз чуть позже.',
 };
 
+function readPendingCode() {
+  if (!pendingCodeKey) return null;
+  try {
+    const code = sessionStorage.getItem(pendingCodeKey);
+    return normalizeCode(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePendingCode(code) {
+  if (!pendingCodeKey) return;
+  try {
+    if (code) sessionStorage.setItem(pendingCodeKey, code);
+    else sessionStorage.removeItem(pendingCodeKey);
+  } catch {
+    // Keep the code in this page when session storage is unavailable.
+  }
+}
+
 async function call(endpoint, payload) {
   if (demo) return demo.call(endpoint, payload);
   if (!window.SANTA_API) throw new Error('unavailable');
-  const response = await fetch(new URL('/api/' + endpoint, window.SANTA_API), {
-    method: payload ? 'POST' : 'GET',
-    headers: payload ? { 'Content-Type': 'application/json' } : undefined,
-    body: payload ? JSON.stringify(payload) : undefined,
-    cache: 'no-store',
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'unavailable');
-  return data;
+  const attempts = endpoint === 'status' ? 1 : 2;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+    try {
+      const response = await fetch(new URL('/api/' + endpoint, window.SANTA_API), {
+        method: payload ? 'POST' : 'GET',
+        // A plain-text JSON body avoids a separate browser preflight.
+        headers: payload ? { 'Content-Type': 'text/plain;charset=UTF-8' } : undefined,
+        body: payload ? JSON.stringify(payload) : undefined,
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: controller.signal,
+      });
+      if (response.status === 408 || response.status === 429 || response.status >= 500) throw new Error('unavailable');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'unavailable');
+      return data;
+    } catch (error) {
+      const retryable = controller.signal.aborted || error instanceof TypeError
+        || error instanceof SyntaxError || error.message === 'unavailable';
+      if (!retryable) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error('unavailable');
 }
 
 function explain(error) {
@@ -85,10 +127,20 @@ function changeToLookup() {
 }
 $('show-result').addEventListener('click', changeToLookup);
 
-function messageForJoin(message) {
+function messageForJoin(message, retry = false) {
   wishForm.hidden = true;
   $('join-message').hidden = false;
   $('invite-message').textContent = message;
+  inviteRetry.hidden = !retry;
+}
+
+function showPersonalCode(code) {
+  $('personal-code').textContent = code;
+  $('join-step').hidden = true;
+  $('code-step').hidden = false;
+  wishForm.reset();
+  $('length').textContent = '0 / 700';
+  $('code-heading').focus();
 }
 
 async function startJoin() {
@@ -96,21 +148,35 @@ async function startJoin() {
     messageForJoin('Открой личную ссылку-приглашение, чтобы отправить пожелание.');
     return;
   }
+  messageForJoin('Открываем твоё приглашение…');
   try {
-    const data = await call('invite', { invite });
+    const code = readPendingCode();
+    const data = await call('invite', { invite, code });
     if (data.used) {
-      messageForJoin('Пожелание уже отправлено. Введи личный код, чтобы открыть конверт после жеребьёвки.');
-      changeToLookup();
+      if (data.confirmed && code) showPersonalCode(code);
+      else {
+        savePendingCode(null);
+        messageForJoin('Пожелание уже отправлено. Введи личный код, чтобы открыть конверт после жеребьёвки.');
+        changeToLookup();
+      }
       return;
     }
-    for (const { id, name } of data.players) $('player').append(new Option(name, id));
+    if (demo) {
+      for (const { id, name } of data.players) playerSelect.append(new Option(name, id));
+    } else {
+      const [{ id, name }] = data.players;
+      playerSelect.replaceChildren(new Option(name, id, true, true));
+      playerSelect.disabled = true;
+      playerSelect.parentElement.dataset.assigned = '';
+    }
     $('join-message').hidden = true;
     wishForm.hidden = false;
   } catch (error) {
-    const text = error.message === 'bad_invite' ? 'Проверь, что открыта полная ссылка из приглашения.' : messages.unavailable;
-    messageForJoin(text);
+    const badInvite = error.message === 'bad_invite';
+    messageForJoin(badInvite ? 'Проверь, что открыта полная ссылка из приглашения.' : messages.unavailable, !badInvite);
   }
 }
+inviteRetry.addEventListener('click', startJoin);
 
 wishInput.addEventListener('input', () => {
   const length = Array.from(wishInput.value).length;
@@ -123,7 +189,7 @@ wishForm.addEventListener('submit', async (event) => {
   const button = wishForm.querySelector('button[type=submit]');
   if (button.disabled) return;
   const feedback = $('wish-feedback');
-  const player = $('player').value;
+  const player = playerSelect.value;
   const wish = wishInput.value.trim();
   feedback.textContent = '';
   if (!wish || Array.from(wish).length > 700) {
@@ -131,34 +197,43 @@ wishForm.addEventListener('submit', async (event) => {
     wishInput.focus();
     return;
   }
-  if (!pendingWish) pendingWish = { player, code: makeCode(), wish, invite };
+  if (!pendingWish) {
+    pendingWish = { player, code: readPendingCode() ?? makeCode(), wish, invite };
+    savePendingCode(pendingWish.code);
+  }
   if (pendingWish.player !== player || pendingWish.wish !== wish) {
     feedback.textContent = 'Повтори отправку с прежним именем и текстом, чтобы проверить сохранение письма.';
     return;
   }
   button.disabled = true;
-  $('player').disabled = true;
+  playerSelect.disabled = true;
+  sendLabel.textContent = 'Отправляем…';
+  wishForm.setAttribute('aria-busy', 'true');
   wishInput.readOnly = true;
   try {
     const status = await call('wish', pendingWish);
-    $('personal-code').textContent = pendingWish.code;
-    $('join-step').hidden = true;
-    $('code-step').hidden = false;
-    wishForm.reset();
-    $('length').textContent = '0 / 700';
     showStatus(status);
-    if (invite && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+    showPersonalCode(pendingWish.code);
     pendingWish = undefined;
-    $('code-heading').focus();
   } catch (error) {
+    if (error.message === 'wish_already_saved') {
+      showPersonalCode(pendingWish.code);
+      $('copy-feedback').textContent = 'Показываем код к пожеланию, которое было сохранено ранее.';
+      pendingWish = undefined;
+      void refreshStatus();
+      return;
+    }
     if (['bad_wish', 'wrong_player', 'bad_invite', 'bad_code', 'code_taken', 'invite_used', 'closed'].includes(error.message)) {
       pendingWish = undefined;
+      savePendingCode(null);
     }
-    feedback.textContent = explain(error);
+    feedback.textContent = pendingWish ? 'Ответ задержался. Повтори отправку, чтобы получить тот же код.' : explain(error);
   } finally {
     button.disabled = false;
-    $('player').disabled = Boolean(pendingWish);
+    playerSelect.disabled = !demo || Boolean(pendingWish);
     wishInput.readOnly = Boolean(pendingWish);
+    sendLabel.textContent = pendingWish ? 'Повторить отправку' : 'Отправить пожелание';
+    wishForm.removeAttribute('aria-busy');
   }
 });
 
@@ -180,6 +255,8 @@ $('copy-code').addEventListener('click', async () => {
 });
 
 $('hide-code').addEventListener('click', () => {
+  savePendingCode(null);
+  if (invite && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
   $('personal-code').textContent = '';
   $('copy-feedback').textContent = '';
   $('code-step').hidden = true;

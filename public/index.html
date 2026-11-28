@@ -9,9 +9,9 @@
   <meta name="description" content="Новогодняя почта для игры в Тайного Санту.">
   <title>Тайный Санта — новогодняя почта</title>
   <link rel="icon" href="./assets/star.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=2">
   <script src="./config.js" defer></script>
-  <script src="./app.mjs" type="module"></script>
+  <script src="./app.mjs?v=2" type="module"></script>
 </head>
 <body>
   <div class="snow" aria-hidden="true"></div>
@@ -51,6 +51,7 @@
             </div>
             <div id="join-message">
               <p class="hint" id="invite-message" role="status">Открываем твоё приглашение…</p>
+              <button type="button" id="retry-invite" class="text-button" hidden>Открыть приглашение ещё раз</button>
               <button type="button" id="show-result" class="text-button">У меня есть код</button>
             </div>
             <form id="wish-form" hidden>
@@ -62,7 +63,7 @@
               </div>
               <div class="wish-label"><label for="wish">Что хочешь в подарок?</label><span id="length" aria-hidden="true">0 / 700</span></div>
               <textarea id="wish" name="wish" rows="3" placeholder="Например, уютный шарф или книга…" autocomplete="off" required></textarea>
-              <button type="submit" class="primary"><span aria-hidden="true">✦</span> Отправить пожелание</button>
+              <button type="submit" class="primary"><span aria-hidden="true">✦</span> <span id="wish-submit-label">Отправить пожелание</span></button>
               <p class="feedback" role="status" id="wish-feedback"></p>
             </form>
           </div>

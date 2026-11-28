@@ -10,7 +10,7 @@ function fail(status, error) {
 }
 
 async function readBody(request) {
-  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') ?? '') || !request.body) {
+  if (!/^(?:application\/json|text\/plain)(?:\s*;|$)/i.test(request.headers.get('content-type') ?? '') || !request.body) {
     throw fail(400, 'bad_request');
   }
   const reader = request.body.getReader();
@@ -48,7 +48,6 @@ function equalHash(left, right) {
 }
 
 export function createApi({ origin, players, adminHash }, transact) {
-  const publicNames = players.map(({ id, name }) => ({ id, name }));
   const status = ({ entries, assignments }) => ({ count: Object.keys(entries).length, total: players.length, drawn: Boolean(assignments) });
   const withRound = (apply) => transact((state) => apply(state ?? { entries: {}, assignments: null }));
 
@@ -91,7 +90,14 @@ export function createApi({ origin, players, adminHash }, transact) {
     if (!player) return fail(403, 'bad_invite');
 
     if (path === '/api/invite') {
-      return withRound(({ entries }) => [[200, entries[player.id] ? { used: true } : { players: publicNames }]]);
+      const code = normalizeCode(body.code);
+      const codeHash = code ? await hashSecret(code) : null;
+      return withRound(({ entries }) => {
+        const entry = entries[player.id];
+        if (!entry) return [[200, { players: [{ id: player.id, name: player.name }] }]];
+        const confirmed = codeHash && equalHash(entry.codeHash, codeHash);
+        return [[200, confirmed ? { used: true, confirmed: true } : { used: true }]];
+      });
     }
     if (body.player !== player.id) return fail(403, 'wrong_player');
     const wish = typeof body.wish === 'string' ? body.wish.trim() : '';
@@ -102,8 +108,8 @@ export function createApi({ origin, players, adminHash }, transact) {
     return withRound((state) => {
       const previous = state.entries[player.id];
       if (previous) {
-        const isRetry = equalHash(previous.codeHash, codeHash) && previous.wish === wish;
-        return [isRetry ? [200, status(state)] : fail(409, 'invite_used')];
+        if (!equalHash(previous.codeHash, codeHash)) return [fail(409, 'invite_used')];
+        return [previous.wish === wish ? [200, status(state)] : fail(409, 'wish_already_saved')];
       }
       if (state.assignments) return [fail(409, 'closed')];
       if (Object.values(state.entries).some((entry) => equalHash(entry.codeHash, codeHash))) {

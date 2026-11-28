@@ -17,9 +17,9 @@ const page = template.toString()
   .replace('./assets/village.jpg', 'data:image/jpeg;base64,' + image.toString('base64'))
   .replace('./assets/sleigh.webp', 'data:image/webp;base64,' + sleigh.toString('base64'))
   .replace('./assets/gingerbread-title.webp', 'data:image/webp;base64,' + title.toString('base64'))
-  .replace('<link rel="stylesheet" href="./styles.css">', () => '<style>' + css + '</style>')
+  .replace('<link rel="stylesheet" href="./styles.css?v=2">', () => '<style>' + css + '</style>')
   .replace(/  <script src="\.\/config\.js" defer><\/script>\n/, '')
-  .replace('<script src="./app.mjs" type="module"></script>', () => '<script type="module">\n' + script + '\n</script>')
+  .replace('<script src="./app.mjs?v=2" type="module"></script>', () => '<script type="module">\n' + script + '\n</script>')
   .replace('<title>Тайный Санта — новогодняя почта</title>', '<title>Тайный Санта — демо</title>');
 const destination = process.argv[2];
 if (!destination) throw new Error('Usage: node scripts/build-demo.mjs <output.html>');

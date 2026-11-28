@@ -192,6 +192,8 @@ form { display: grid; gap: .5rem; }
   right: 1rem;
   transform: rotate(45deg);
 }
+.select-wrap[data-assigned]::after { display: none; }
+.select-wrap[data-assigned] select { opacity: 1; color: var(--card-ink); -webkit-text-fill-color: var(--card-ink); }
 select, textarea, input {
   min-height: 2.875rem;
   width: 100%;
@@ -222,7 +224,7 @@ select:invalid, ::placeholder { color: #756457; opacity: 1; }
   box-shadow: 0 5px 13px #7c38223b, 0 1px 0 #ed9e79a8 inset;
   transition: transform 160ms var(--ease), box-shadow 160ms var(--ease);
 }
-.primary span { color: #ffd593; margin-right: .25rem; }
+.primary span[aria-hidden="true"] { color: #ffd593; margin-right: .25rem; }
 .primary::before {
   content: '';
   position: absolute;
