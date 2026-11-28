@@ -11,7 +11,8 @@ const inviteRetry = $('retry-invite');
 const sendLabel = $('wish-submit-label');
 const tabs = [$('wish-tab'), $('result-tab')];
 const demo = window.santaDemo;
-const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
+const currentInvite = () => new URLSearchParams(location.hash.slice(1)).get('invite');
+const invite = currentInvite();
 const pendingCodeKey = !demo && invite ? 'santa-code:' + invite : null;
 const REQUEST_TIMEOUT = 6_500;
 let pendingWish;
@@ -321,6 +322,9 @@ startWinter();
 void startJoin();
 void refreshStatus();
 window.addEventListener('focus', refreshStatus);
+window.addEventListener('hashchange', () => {
+  if (currentInvite() !== invite) location.reload();
+});
 setInterval(() => {
   if (document.visibilityState === 'visible' && !lastStatus?.drawn) void refreshStatus();
 }, 20_000);
