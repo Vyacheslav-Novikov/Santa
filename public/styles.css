@@ -74,13 +74,57 @@ h1 em { color: var(--gold); font-weight: inherit; }
 .hero p { margin: 1rem 0 0; color: #eedbc1; max-width: 31rem; font-size: clamp(.97rem, 1.37vw, 1.2rem); }
 .winter-scene {
   position: relative;
+  z-index: 0;
   margin: -1.7rem -1.8rem 0 -2.1rem;
+  padding-top: clamp(2.75rem, 4.85vw, 4.15rem);
   pointer-events: none;
   overflow: hidden;
+}
+.village {
+  width: 100%;
+  display: block;
+  height: auto;
   mask-image: linear-gradient(to bottom, transparent, black 14%, black 90%, transparent), linear-gradient(to right, transparent, black 6%, black 92%, transparent);
   mask-composite: intersect;
 }
-.winter-scene img { width: 100%; display: block; height: auto; }
+.flight-sky { position: absolute; inset: 0; overflow: hidden; }
+.sleigh {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: block;
+  width: clamp(7rem, 39%, 17rem);
+  height: auto;
+  opacity: 0;
+}
+.falling-gift {
+  position: absolute;
+  width: var(--gift-size);
+  aspect-ratio: 1;
+  border-radius: 19%;
+  opacity: 0;
+  background: linear-gradient(140deg, var(--wrapping-light), var(--wrapping));
+  box-shadow: inset -1.5px -1.5px 1px #49271370;
+}
+.falling-gift::before, .falling-gift::after { content: ''; position: absolute; }
+.falling-gift::before {
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--ribbon), var(--ribbon)) center / 19% 100% no-repeat,
+              linear-gradient(var(--ribbon), var(--ribbon)) center / 100% 17% no-repeat;
+}
+.falling-gift::after {
+  width: 62%;
+  height: 30%;
+  left: 19%;
+  bottom: 92%;
+  background: radial-gradient(ellipse at 25% 60%, transparent 14%, var(--ribbon) 19% 46%, transparent 52%),
+              radial-gradient(ellipse at 75% 68%, transparent 14%, var(--ribbon) 19% 46%, transparent 52%);
+}
+.gift-red { --wrapping: #943325; --wrapping-light: #e08863; --ribbon: #f6d098; }
+.gift-cream { --wrapping: #d5a46c; --wrapping-light: #ffe6bc; --ribbon: #b14034; }
+.gift-green { --wrapping: #3d4b2e; --wrapping-light: #93a369; --ribbon: #efc273; }
 .postcard {
   position: relative;
   min-width: 0;
@@ -253,17 +297,15 @@ select:invalid, ::placeholder { color: #756457; opacity: 1; }
   position: absolute;
   top: -1rem;
   left: var(--x);
-  width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background: #fff3d9;
+  color: #fff5e7;
+  font: var(--size)/1 system-ui, sans-serif;
   animation: snowfall var(--time) var(--delay) linear infinite;
 }
 @keyframes snowfall {
-  0% { opacity: 0; transform: translate(0, -2vh); }
+  0% { opacity: 0; transform: translate(0, -2vh) rotate(0deg); }
   9% { opacity: var(--brightness); }
   75% { opacity: var(--brightness); }
-  100% { opacity: 0; transform: translate(var(--drift), 104vh); }
+  100% { opacity: 0; transform: translate(var(--drift), 104vh) rotate(135deg); }
 }
 @media (max-width: 850px) {
   .page { max-width: 40rem; padding-bottom: 2rem; }
@@ -272,8 +314,8 @@ select:invalid, ::placeholder { color: #756457; opacity: 1; }
   .hero-text { text-align: center; padding: 0; }
   .hero p { margin: .75rem auto 0; }
   h1 { font-size: clamp(3.2rem, 11.6vw, 5.85rem); }
-  .winter-scene { margin: -1.3rem -.95rem -.8rem; }
-  .winter-scene img { margin-top: -3%; }
+  .winter-scene { margin: -1.3rem -.95rem -.8rem; padding-top: 3.25rem; }
+  .village { margin-top: -3%; }
   .postcard { width: 100%; padding: clamp(1.25rem, 4.55vw, 2.35rem); }
 }
 @media (max-width: 370px) {
@@ -283,7 +325,8 @@ select:invalid, ::placeholder { color: #756457; opacity: 1; }
   .tabs button { font-size: .88rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .snow { display: none; }
+  .snow, .flight-sky { display: none; }
+  .winter-scene { padding-top: 0; }
   .reveal { animation: none; }
   .primary, .primary::before { transition: none; }
   .primary:hover:not(:disabled), .primary:active:not(:disabled) { transform: none; }

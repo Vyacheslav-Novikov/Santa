@@ -1,4 +1,5 @@
 import { makeCode, normalizeCode } from './credentials.mjs';
+import { startWinter } from './winter.mjs';
 
 const $ = (id) => document.getElementById(id);
 const wishForm = $('wish-form');
@@ -224,24 +225,6 @@ $('hide-result').addEventListener('click', () => {
   resultInput.focus();
 });
 
-function addSnow() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const snow = document.querySelector('.snow');
-  const count = matchMedia('(max-width: 850px)').matches ? 24 : 42;
-  for (let index = 0; index < count; index++) {
-    const flake = document.createElement('span');
-    flake.className = 'flake';
-    const time = 9 + Math.random() * 13;
-    flake.style.setProperty('--x', Math.random() * 100 + '%');
-    flake.style.setProperty('--size', 1.3 + Math.random() * 3.4 + 'px');
-    flake.style.setProperty('--time', time + 's');
-    flake.style.setProperty('--delay', -time * Math.random() + 's');
-    flake.style.setProperty('--drift', -54 + Math.random() * 108 + 'px');
-    flake.style.setProperty('--brightness', .19 + Math.random() * .52);
-    snow.append(flake);
-  }
-}
-
 if (demo) {
   $('demo-tools').hidden = false;
   $('demo-draw').addEventListener('click', async () => {
@@ -257,7 +240,7 @@ if (demo) {
     }
   });
 }
-addSnow();
+startWinter();
 void startJoin();
 void refreshStatus();
 window.addEventListener('focus', refreshStatus);
