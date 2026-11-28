@@ -1,0 +1,12 @@
+{
+  "name": "secret-santa-round",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-03-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "ROUNDS", "class_name": "SantaRound" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SantaRound"] }],
+  "observability": { "enabled": false }
+}

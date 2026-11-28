@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2421">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="Новогодняя почта для игры в Тайного Санту.">
+  <title>Тайный Санта — новогодняя почта</title>
+  <link rel="icon" href="./assets/star.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js" defer></script>
+  <script src="./app.mjs" type="module"></script>
+</head>
+<body>
+  <div class="snow" aria-hidden="true"></div>
+  <div class="page">
+    <header class="topbar">
+      <span class="wordmark"><span aria-hidden="true">✦</span> Новогодняя почта</span>
+      <div class="progress" role="status" id="progress">Загружаем игру…</div>
+    </header>
+
+    <main class="layout">
+      <section class="hero" aria-labelledby="title">
+        <div class="hero-text">
+          <h1 id="title">Тайный <em>Санта</em></h1>
+          <p id="tagline">Оставь пожелание. Открой свой конверт после жеребьёвки.</p>
+        </div>
+        <div class="winter-scene" aria-hidden="true">
+          <img src="./assets/village.jpg" width="1536" height="1024" alt="" fetchpriority="high">
+        </div>
+      </section>
+
+      <section class="postcard" aria-label="Новогоднее письмо">
+        <div class="tabs" role="tablist" aria-label="Действия">
+          <button type="button" role="tab" id="wish-tab" aria-selected="true" aria-controls="wish-panel">Пожелание</button>
+          <button type="button" role="tab" id="result-tab" aria-selected="false" aria-controls="result-panel" tabindex="-1">Мой результат</button>
+        </div>
+
+        <section role="tabpanel" id="wish-panel" aria-labelledby="wish-tab">
+          <div id="join-step">
+            <div class="letter-head">
+              <span class="stamp" aria-hidden="true">✉</span>
+              <h2>Письмо Санте</h2>
+            </div>
+            <div id="join-message">
+              <p class="hint" id="invite-message" role="status">Открываем твоё приглашение…</p>
+              <button type="button" id="show-result" class="text-button">У меня есть код</button>
+            </div>
+            <form id="wish-form" hidden>
+              <label for="player">Кто ты?</label>
+              <div class="select-wrap">
+                <select id="player" name="player" required autocomplete="off">
+                  <option value="">Выбери своё имя</option>
+                </select>
+              </div>
+              <div class="wish-label"><label for="wish">Что хочешь в подарок?</label><span id="length" aria-hidden="true">0 / 700</span></div>
+              <textarea id="wish" name="wish" rows="3" placeholder="Например, уютный шарф или книга…" autocomplete="off" required></textarea>
+              <button type="submit" class="primary"><span aria-hidden="true">✦</span> Отправить пожелание</button>
+              <p class="feedback" role="status" id="wish-feedback"></p>
+            </form>
+          </div>
+          <div class="reveal" id="code-step" hidden>
+            <div class="letter-head">
+              <span class="stamp" aria-hidden="true">✦</span>
+              <h2 tabindex="-1" id="code-heading">Письмо отправлено</h2>
+            </div>
+            <p class="hint">Сохрани личный код. После жеребьёвки он откроет твой конверт.</p>
+            <output class="personal-code" id="personal-code" aria-label="Твой личный код"></output>
+            <button type="button" class="primary" id="copy-code">Скопировать код</button>
+            <p class="feedback" role="status" id="copy-feedback"></p>
+            <button type="button" id="hide-code" class="text-button">Скрыть код</button>
+          </div>
+        </section>
+
+        <section role="tabpanel" id="result-panel" aria-labelledby="result-tab" hidden>
+          <div id="lookup-step">
+            <div class="letter-head">
+              <span class="stamp star-stamp" aria-hidden="true">✦</span>
+              <h2>Твой конверт</h2>
+            </div>
+            <form id="result-form">
+              <label for="result-code">Личный код</label>
+              <input type="text" id="result-code" name="code" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+              <button type="submit" class="primary"><span aria-hidden="true">✦</span> Открыть конверт</button>
+              <p class="feedback" role="status" id="result-feedback"></p>
+            </form>
+          </div>
+          <div class="reveal" id="result-step" hidden>
+            <div class="letter-head">
+              <span class="stamp star-stamp" aria-hidden="true">✦</span>
+              <h2 tabindex="-1" id="result-heading">Ты даришь подарок</h2>
+            </div>
+            <p class="recipient" id="recipient"></p>
+            <div class="wish-note">
+              <h3>Пожелание</h3>
+              <p id="received-wish"></p>
+            </div>
+            <button type="button" id="hide-result" class="text-button">Закрыть конверт</button>
+          </div>
+        </section>
+        <div id="demo-tools" class="demo-tools" hidden>
+          <div>
+            <strong>Демо</strong>
+            <span>Вымышленные участники</span>
+          </div>
+          <button type="button" id="demo-draw" disabled>Тестовая жеребьёвка</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
