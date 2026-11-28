@@ -7,7 +7,7 @@ import { createApi } from '../server/api.mjs';
 const ORIGIN = 'https://example.github.io';
 const admin = 'a'.repeat(64);
 
-async function fixture() {
+async function fixture({ legacyComplete = false } = {}) {
   const invites = Array.from({ length: 8 }, (_, index) => String(index + 1).repeat(48));
   const codes = Array.from({ length: 8 }, makeCode);
   const players = await Promise.all(invites.map(async (invite, index) => ({
@@ -15,6 +15,12 @@ async function fixture() {
     pair: Math.floor(index / 2), inviteHash: await hashSecret(invite),
   })));
   let state;
+  if (legacyComplete) {
+    const entries = await Promise.all(players.map(async ({ id }, index) => [id, {
+      codeHash: await hashSecret(normalizeCode(codes[index])), wish: 'Подарок ' + (index + 1),
+    }]));
+    state = { entries: Object.fromEntries(entries), assignments: null };
+  }
   const config = { origin: ORIGIN, players, adminHash: await hashSecret(admin) };
   const api = createApi(config, (apply) => {
     const [result, next] = apply(state);
@@ -52,7 +58,7 @@ test('the draw is one-to-one, excludes self and partners, and varies', async () 
   assert.ok(seen.size > 40);
 });
 
-test('registration, manual draw and private results for all eight players', async () => {
+test('eighth registration draws once and results stay private for all eight players', async () => {
   const { request, players, invites, codes, wish } = await fixture();
   const progress = (count, drawn = false) => ({ count, total: 8, drawn });
   const draw = () => request('draw', {}, { headers: { authorization: 'Bearer ' + admin } });
@@ -85,7 +91,10 @@ test('registration, manual draw and private results for all eight players', asyn
   assert.equal((await draw())[1].error, 'not_ready');
   const registrations = await Promise.all(players.slice(1).map((_, index) => request('wish', wish(index + 1))));
   assert.ok(registrations.every(([status]) => status === 201));
-  assert.deepEqual((await request('status'))[1], { count: 8, total: 8, drawn: false });
+  assert.deepEqual(registrations.filter(([, data]) => data.drawn).map(([, data]) => data), [
+    { count: 8, total: 8, drawn: true },
+  ]);
+  assert.deepEqual((await request('status'))[1], { count: 8, total: 8, drawn: true });
   assert.equal((await request('draw', {}))[0], 401);
   assert.deepEqual((await draw())[1], { count: 8, total: 8, drawn: true });
   const opened = await Promise.all(codes.map(async (code) => {
@@ -109,6 +118,15 @@ test('registration, manual draw and private results for all eight players', asyn
   assert.deepEqual((await request('invite', { invite: invites[0] }))[1], {
     used: true, status: progress(8, true),
   });
+});
+
+test('a complete round saved before automatic drawing is completed on the next status check', async () => {
+  const { request, codes } = await fixture({ legacyComplete: true });
+  assert.deepEqual((await request('status'))[1], { count: 8, total: 8, drawn: true });
+  const result = await request('result', { code: codes[0] });
+  assert.equal(result[0], 200);
+  assert.deepEqual((await request('status'))[1], { count: 8, total: 8, drawn: true });
+  assert.deepEqual((await request('result', { code: codes[0] }))[1], result[1]);
 });
 
 test('browser origins and unavailable operations are rejected', async () => {

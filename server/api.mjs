@@ -51,12 +51,20 @@ export function createApi({ origin, players, adminHash }, transact) {
   const status = ({ entries, assignments }) => ({ count: Object.keys(entries).length, total: players.length, drawn: Boolean(assignments) });
   const withRound = (apply) => transact((state) => apply(state ?? { entries: {}, assignments: null }));
 
+  function finishRound(state) {
+    if (state.assignments || status(state).count !== players.length) return state;
+    return { ...state, assignments: drawAssignments(players) };
+  }
+
   async function route(request, path) {
     const method = Object.hasOwn(METHODS, path) ? METHODS[path] : null;
     if (!method) return fail(404, 'not_found');
     if (request.method === 'OPTIONS') return [204, null];
     if (request.method !== method) return fail(405, 'wrong_method');
-    if (path === '/api/status') return withRound((state) => [[200, status(state)]]);
+    if (path === '/api/status') return withRound((state) => {
+      const next = finishRound(state);
+      return [[200, status(next)], next === state ? undefined : next];
+    });
     if (path === '/api/draw') {
       const header = request.headers.get('authorization') ?? '';
       const token = /^Bearer ([0-9a-f]{64})$/.exec(header)?.[1];
@@ -64,7 +72,7 @@ export function createApi({ origin, players, adminHash }, transact) {
       return withRound((state) => {
         if (state.assignments) return [[200, status(state)]];
         if (status(state).count !== players.length) return [fail(409, 'not_ready')];
-        const next = { ...state, assignments: drawAssignments(players) };
+        const next = finishRound(state);
         return [[200, status(next)], next];
       });
     }
@@ -116,7 +124,9 @@ export function createApi({ origin, players, adminHash }, transact) {
       if (Object.values(state.entries).some((entry) => equalHash(entry.codeHash, codeHash))) {
         return [fail(409, 'code_taken')];
       }
-      const next = { ...state, entries: { ...state.entries, [player.id]: { codeHash, wish } } };
+      const next = finishRound({
+        ...state, entries: { ...state.entries, [player.id]: { codeHash, wish } },
+      });
       return [[201, status(next)], next];
     });
   }

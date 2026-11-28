@@ -147,6 +147,9 @@ function showStatus(status) {
   const text = status.drawn ? 'Жеребьёвка прошла' : `Пожелания ${status.count} из ${status.total}`;
   if (label.textContent !== text) label.textContent = text;
   label.toggleAttribute('data-drawn', status.drawn);
+  $('code-hint').textContent = status.drawn
+    ? 'Конверт готов. Сохрани личный код и открой конверт во вкладке «Мой результат».'
+    : 'Сохрани личный код. После жеребьёвки он откроет твой конверт.';
   if (demo) $('demo-draw').disabled = status.drawn || status.count === 0;
 }
 

@@ -11,7 +11,7 @@
   <link rel="icon" href="./assets/star.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css?v=2">
   <script src="./config.js" defer></script>
-  <script src="./app.mjs?v=5" type="module"></script>
+  <script src="./app.mjs?v=6" type="module"></script>
 </head>
 <body>
   <div class="snow" aria-hidden="true"></div>
@@ -72,7 +72,7 @@
               <span class="stamp" aria-hidden="true">✦</span>
               <h2 tabindex="-1" id="code-heading">Письмо отправлено</h2>
             </div>
-            <p class="hint">Сохрани личный код. После жеребьёвки он откроет твой конверт.</p>
+            <p class="hint" id="code-hint">Сохрани личный код. После жеребьёвки он откроет твой конверт.</p>
             <output class="personal-code" id="personal-code" aria-label="Твой личный код"></output>
             <button type="button" class="primary" id="copy-code">Скопировать код</button>
             <p class="feedback" role="status" id="copy-feedback"></p>
