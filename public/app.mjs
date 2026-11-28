@@ -15,11 +15,15 @@ const currentInvite = () => new URLSearchParams(location.hash.slice(1)).get('inv
 const invite = currentInvite();
 const pendingCodeKey = !demo && invite ? 'santa-code:' + invite : null;
 const REQUEST_TIMEOUT = 15_000;
+const SOCKET_TIMEOUT = 5_000;
 const SLOW_CONNECTION_DELAY = 4_500;
+const RECENT_RESPONSE_WINDOW = 5_000;
 let pendingWish;
 let lastStatus;
 let openingInvite = false;
-let refreshingStatus = false;
+let statusRequest;
+let lastBackendReply = 0;
+let requestQueue = Promise.resolve();
 
 const messages = {
   bad_wish: 'Напиши пожелание длиной до 700 символов.',
@@ -54,6 +58,51 @@ function savePendingCode(code) {
 async function call(endpoint, payload) {
   if (demo) return demo.call(endpoint, payload);
   if (!window.SANTA_API) throw new Error('unavailable');
+  const socketUrl = new URL('/api/socket', window.SANTA_API);
+  if (socketUrl.protocol === 'https:' && typeof WebSocket === 'function') {
+    socketUrl.protocol = 'wss:';
+    const reply = await sendThroughSocket(socketUrl, endpoint, payload).catch(() => null);
+    if (reply && reply.status !== 408 && reply.status !== 429 && reply.status < 500) {
+      if (reply.status >= 400) throw new Error(reply.data.error || 'unavailable');
+      return reply.data;
+    }
+  }
+  const request = () => sendRequest(endpoint, payload);
+  if (navigator.locks) return navigator.locks.request('secret-santa-mail', request);
+  const queued = requestQueue.then(request);
+  requestQueue = queued.catch(() => {});
+  return queued;
+}
+
+function sendThroughSocket(url, endpoint, payload) {
+  return new Promise((resolve) => {
+    const socket = new WebSocket(url);
+    let finished = false;
+    function finish(reply = null) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (socket.readyState < WebSocket.CLOSING) socket.close();
+      resolve(reply);
+    }
+    const timer = setTimeout(finish, SOCKET_TIMEOUT);
+    socket.addEventListener('open', () => socket.send(JSON.stringify({ endpoint, payload })));
+    socket.addEventListener('message', ({ data }) => {
+      try {
+        const reply = JSON.parse(data);
+        finish(Number.isInteger(reply.status) && reply.status >= 200 && reply.data ? reply : null);
+      } catch {
+        finish();
+      }
+    });
+    socket.addEventListener('error', () => finish());
+    socket.addEventListener('close', () => finish());
+  });
+}
+
+async function sendRequest(endpoint, payload) {
+  // Establish the connection with a GET before sending data on a fresh connection.
+  if (payload && Date.now() - lastBackendReply >= RECENT_RESPONSE_WINDOW) await connect();
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
@@ -70,6 +119,7 @@ async function call(endpoint, payload) {
       });
       if (response.status === 408 || response.status === 429 || response.status >= 500) throw new Error('unavailable');
       const data = await response.json();
+      lastBackendReply = Date.now();
       if (!response.ok) throw new Error(data.error || 'unavailable');
       return data;
     } catch (error) {
@@ -79,7 +129,10 @@ async function call(endpoint, payload) {
     } finally {
       clearTimeout(timer);
     }
-    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 400));
+    if (attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      if (payload) await connect();
+    }
   }
   throw new Error('unavailable');
 }
@@ -97,17 +150,24 @@ function showStatus(status) {
   if (demo) $('demo-draw').disabled = status.drawn || status.count === 0;
 }
 
+function readStatus() {
+  statusRequest ??= call('status').finally(() => { statusRequest = undefined; });
+  return statusRequest;
+}
+
+async function connect() {
+  const status = await sendRequest('status');
+  if (!lastStatus) showStatus(status);
+}
+
 async function refreshStatus() {
-  if (openingInvite || refreshingStatus || wishForm.hasAttribute('aria-busy')) return;
-  refreshingStatus = true;
+  if (openingInvite || wishForm.hasAttribute('aria-busy')) return;
   const previousStatus = lastStatus;
   try {
-    const status = await call('status');
+    const status = await readStatus();
     if (lastStatus === previousStatus) showStatus(status);
   } catch {
     if (!lastStatus) $('progress').textContent = 'Почта недоступна';
-  } finally {
-    refreshingStatus = false;
   }
 }
 

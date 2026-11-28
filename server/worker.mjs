@@ -27,7 +27,9 @@ function getConfig(env) {
 export class SantaRound extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.api = createApi(getConfig(env), (apply) => ctx.storage.transactionSync(() => {
+    const config = getConfig(env);
+    this.origin = config.origin;
+    this.api = createApi(config, (apply) => ctx.storage.transactionSync(() => {
       const [result, state] = apply(ctx.storage.kv.get('round'));
       if (state) ctx.storage.kv.put('round', state);
       return result;
@@ -35,7 +37,40 @@ export class SantaRound extends DurableObject {
   }
 
   fetch(request) {
+    if (new URL(request.url).pathname === '/api/socket') return this.openSocket(request);
     return this.api(request);
+  }
+
+  openSocket(request) {
+    if (request.headers.get('Origin') !== this.origin) return new Response(null, { status: 403 });
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response(null, { status: 426 });
+    const [client, server] = Object.values(new WebSocketPair());
+    server.accept();
+    const expiry = setTimeout(() => server.close(1008), 15_000);
+    server.addEventListener('close', () => {
+      clearTimeout(expiry);
+      server.close(1000);
+    });
+    server.addEventListener('message', async ({ data }) => {
+      try {
+        if (typeof data !== 'string' || data.length > 9_000) return server.close(1009);
+        const { endpoint, payload } = JSON.parse(data);
+        if (!['status', 'invite', 'wish', 'result'].includes(endpoint)) return server.close(1008);
+        const method = endpoint === 'status' ? 'GET' : 'POST';
+        const response = await this.api(new Request(new URL('/api/' + endpoint, request.url), {
+          method,
+          headers: { Origin: this.origin, 'Content-Type': 'application/json' },
+          body: method === 'POST' ? JSON.stringify(payload) : undefined,
+        }));
+        if (server.readyState === WebSocket.OPEN) {
+          server.send(JSON.stringify({ status: response.status, data: await response.json() }));
+          server.close(1000);
+        }
+      } catch {
+        if (server.readyState === WebSocket.OPEN) server.close(1011);
+      }
+    }, { once: true });
+    return new Response(null, { status: 101, webSocket: client });
   }
 }
 
