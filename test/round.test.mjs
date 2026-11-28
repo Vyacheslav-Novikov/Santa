@@ -54,13 +54,14 @@ test('the draw is one-to-one, excludes self and partners, and varies', async () 
 
 test('registration, manual draw and private results for all eight players', async () => {
   const { request, players, invites, codes, wish } = await fixture();
+  const progress = (count, drawn = false) => ({ count, total: 8, drawn });
   const draw = () => request('draw', {}, { headers: { authorization: 'Bearer ' + admin } });
   for (const [index, { id, name }] of players.entries()) {
     const [status, inviteView] = await request('invite', { invite: invites[index] }, {
       headers: { 'content-type': 'text/plain;charset=UTF-8' },
     });
     assert.equal(status, 200);
-    assert.deepEqual(inviteView, { players: [{ id, name }] });
+    assert.deepEqual(inviteView, { players: [{ id, name }], status: progress(0) });
   }
   assert.equal((await request('invite', { invite: '0'.repeat(48) }))[0], 403);
   assert.equal((await request('wish', wish(0, { player: '2' })))[0], 403);
@@ -68,10 +69,14 @@ test('registration, manual draw and private results for all eight players', asyn
   assert.equal((await request('wish', wish(0, { wish: '🎁'.repeat(701) })))[0], 400);
   assert.equal((await request('wish', wish(0)))[0], 201);
   assert.equal((await request('wish', wish(0)))[0], 200);
-  assert.deepEqual((await request('invite', { invite: invites[0], code: codes[0] }))[1], { used: true, confirmed: true });
-  assert.deepEqual((await request('invite', { invite: invites[0], code: codes[1] }))[1], { used: true });
+  assert.deepEqual((await request('invite', { invite: invites[0], code: codes[0] }))[1], {
+    used: true, confirmed: true, status: progress(1),
+  });
+  assert.deepEqual((await request('invite', { invite: invites[0], code: codes[1] }))[1], {
+    used: true, status: progress(1),
+  });
   assert.deepEqual((await request('invite', { invite: invites[1], code: codes[0] }))[1], {
-    players: [{ id: players[1].id, name: players[1].name }],
+    players: [{ id: players[1].id, name: players[1].name }], status: progress(1),
   });
   assert.equal((await request('wish', wish(0, { code: makeCode() })))[0], 409);
   assert.equal((await request('wish', wish(1, { code: codes[0] })))[0], 409);
@@ -101,7 +106,9 @@ test('registration, manual draw and private results for all eight players', asyn
   assert.deepEqual((await request('result', { code: codes[0] }))[1], opened[0]);
   assert.equal((await request('result', { code: makeCode() }))[0], 403);
   assert.deepEqual((await request('wish', wish(0, { wish: 'Другой подарок' }))).slice(0, 2), [409, { error: 'wish_already_saved' }]);
-  assert.deepEqual((await request('invite', { invite: invites[0] }))[1], { used: true });
+  assert.deepEqual((await request('invite', { invite: invites[0] }))[1], {
+    used: true, status: progress(8, true),
+  });
 });
 
 test('browser origins and unavailable operations are rejected', async () => {

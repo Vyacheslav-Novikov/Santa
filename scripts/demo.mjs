@@ -39,7 +39,9 @@ export async function createDemo() {
   }
 
   async function call(path, body) {
-    if (path === 'invite') return { players: players.map(({ id, name }) => ({ id, name })) };
+    if (path === 'invite') {
+      return { players: players.map(({ id, name }) => ({ id, name })), status: await send('status') };
+    }
     if (path !== 'wish') return send(path, body);
     const index = players.findIndex(({ id }) => id === body.player);
     const response = await send(path, { ...body, invite: invites[index] });

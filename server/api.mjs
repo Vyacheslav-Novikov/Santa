@@ -92,11 +92,12 @@ export function createApi({ origin, players, adminHash }, transact) {
     if (path === '/api/invite') {
       const code = normalizeCode(body.code);
       const codeHash = code ? await hashSecret(code) : null;
-      return withRound(({ entries }) => {
-        const entry = entries[player.id];
-        if (!entry) return [[200, { players: [{ id: player.id, name: player.name }] }]];
+      return withRound((state) => {
+        const entry = state.entries[player.id];
+        const progress = status(state);
+        if (!entry) return [[200, { players: [{ id: player.id, name: player.name }], status: progress }]];
         const confirmed = codeHash && equalHash(entry.codeHash, codeHash);
-        return [[200, confirmed ? { used: true, confirmed: true } : { used: true }]];
+        return [[200, { used: true, ...(confirmed ? { confirmed: true } : {}), status: progress }]];
       });
     }
     if (body.player !== player.id) return fail(403, 'wrong_player');

@@ -14,9 +14,12 @@ const demo = window.santaDemo;
 const currentInvite = () => new URLSearchParams(location.hash.slice(1)).get('invite');
 const invite = currentInvite();
 const pendingCodeKey = !demo && invite ? 'santa-code:' + invite : null;
-const REQUEST_TIMEOUT = 6_500;
+const REQUEST_TIMEOUT = 15_000;
+const SLOW_CONNECTION_DELAY = 4_500;
 let pendingWish;
 let lastStatus;
+let openingInvite = false;
+let refreshingStatus = false;
 
 const messages = {
   bad_wish: 'Напиши пожелание длиной до 700 символов.',
@@ -51,8 +54,7 @@ function savePendingCode(code) {
 async function call(endpoint, payload) {
   if (demo) return demo.call(endpoint, payload);
   if (!window.SANTA_API) throw new Error('unavailable');
-  const attempts = endpoint === 'status' ? 1 : 2;
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
     try {
@@ -77,6 +79,7 @@ async function call(endpoint, payload) {
     } finally {
       clearTimeout(timer);
     }
+    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 400));
   }
   throw new Error('unavailable');
 }
@@ -95,10 +98,16 @@ function showStatus(status) {
 }
 
 async function refreshStatus() {
+  if (openingInvite || refreshingStatus || wishForm.hasAttribute('aria-busy')) return;
+  refreshingStatus = true;
+  const previousStatus = lastStatus;
   try {
-    showStatus(await call('status'));
+    const status = await call('status');
+    if (lastStatus === previousStatus) showStatus(status);
   } catch {
     if (!lastStatus) $('progress').textContent = 'Почта недоступна';
+  } finally {
+    refreshingStatus = false;
   }
 }
 
@@ -147,12 +156,22 @@ function showPersonalCode(code) {
 async function startJoin() {
   if (!demo && !invite) {
     messageForJoin('Открой личную ссылку-приглашение, чтобы отправить пожелание.');
+    void refreshStatus();
     return;
   }
+  if (openingInvite) return;
+  openingInvite = true;
+  let refreshProgress = false;
+  if (!lastStatus) $('progress').textContent = 'Подключаем почту…';
   messageForJoin('Открываем твоё приглашение…');
+  const slow = setTimeout(() => {
+    $('invite-message').textContent = 'Связь медленная. Продолжаем открывать твоё приглашение…';
+  }, SLOW_CONNECTION_DELAY);
   try {
     const code = readPendingCode();
     const data = await call('invite', { invite, code });
+    if (data.status) showStatus(data.status);
+    else refreshProgress = true;
     if (data.used) {
       if (data.confirmed && code) showPersonalCode(code);
       else {
@@ -175,6 +194,12 @@ async function startJoin() {
   } catch (error) {
     const badInvite = error.message === 'bad_invite';
     messageForJoin(badInvite ? 'Проверь, что открыта полная ссылка из приглашения.' : messages.unavailable, !badInvite);
+    refreshProgress = badInvite;
+    if (!badInvite && !lastStatus) $('progress').textContent = 'Почта недоступна';
+  } finally {
+    clearTimeout(slow);
+    openingInvite = false;
+    if (refreshProgress) void refreshStatus();
   }
 }
 inviteRetry.addEventListener('click', startJoin);
@@ -210,6 +235,9 @@ wishForm.addEventListener('submit', async (event) => {
   playerSelect.disabled = true;
   sendLabel.textContent = 'Отправляем…';
   wishForm.setAttribute('aria-busy', 'true');
+  const slow = setTimeout(() => {
+    feedback.textContent = 'Связь медленная. Ждём подтверждения отправки…';
+  }, SLOW_CONNECTION_DELAY);
   wishInput.readOnly = true;
   try {
     const status = await call('wish', pendingWish);
@@ -221,7 +249,6 @@ wishForm.addEventListener('submit', async (event) => {
       showPersonalCode(pendingWish.code);
       $('copy-feedback').textContent = 'Показываем код к пожеланию, которое было сохранено ранее.';
       pendingWish = undefined;
-      void refreshStatus();
       return;
     }
     if (['bad_wish', 'wrong_player', 'bad_invite', 'bad_code', 'code_taken', 'invite_used', 'closed'].includes(error.message)) {
@@ -230,6 +257,7 @@ wishForm.addEventListener('submit', async (event) => {
     }
     feedback.textContent = pendingWish ? 'Ответ задержался. Повтори отправку, чтобы получить тот же код.' : explain(error);
   } finally {
+    clearTimeout(slow);
     button.disabled = false;
     playerSelect.disabled = !demo || Boolean(pendingWish);
     wishInput.readOnly = Boolean(pendingWish);
@@ -320,7 +348,6 @@ if (demo) {
 }
 startWinter();
 void startJoin();
-void refreshStatus();
 window.addEventListener('focus', refreshStatus);
 window.addEventListener('hashchange', () => {
   if (currentInvite() !== invite) location.reload();

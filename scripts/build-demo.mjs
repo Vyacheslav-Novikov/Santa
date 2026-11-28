@@ -19,7 +19,7 @@ const page = template.toString()
   .replace('./assets/gingerbread-title.webp', 'data:image/webp;base64,' + title.toString('base64'))
   .replace('<link rel="stylesheet" href="./styles.css?v=2">', () => '<style>' + css + '</style>')
   .replace(/  <script src="\.\/config\.js" defer><\/script>\n/, '')
-  .replace('<script src="./app.mjs?v=3" type="module"></script>', () => '<script type="module">\n' + script + '\n</script>')
+  .replace('<script src="./app.mjs?v=4" type="module"></script>', () => '<script type="module">\n' + script + '\n</script>')
   .replace('<title>Тайный Санта — новогодняя почта</title>', '<title>Тайный Санта — демо</title>');
 const destination = process.argv[2];
 if (!destination) throw new Error('Usage: node scripts/build-demo.mjs <output.html>');
