@@ -1,6 +1,8 @@
-const FLIGHT_PAUSE = 13_000;
+import { animateGifts, animateReindeer } from './winter-scene.mjs';
+
+const FLIGHT_DURATION = 7_000;
+const FLIGHT_PAUSE = 7_000;
 const FIRST_FLIGHT_DELAY = 2_200;
-const GIFT_COLORS = ['red', 'cream', 'green', 'red', 'cream'];
 
 export function startWinter() {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -8,8 +10,11 @@ export function startWinter() {
   const snow = document.querySelector('.snow');
   const sky = document.querySelector('.flight-sky');
   const sleigh = sky.querySelector('.sleigh');
+  const sleighImage = sleigh.querySelector('.sleigh-art');
+  const village = document.querySelector('.village');
   let timer;
   let flying = false;
+  let nextFlight;
 
   function updateSnow() {
     snow.replaceChildren();
@@ -33,60 +38,46 @@ export function startWinter() {
   }
 
   function scheduleFlight(delay) {
-    clearTimeout(timer);
-    if (!flying && !motion.matches && !document.hidden) timer = setTimeout(fly, delay);
+    nextFlight = performance.now() + delay;
+    resumeFlight();
   }
 
-  function dropGift(color, index, point, delay) {
-    const gift = document.createElement('span');
-    gift.className = 'falling-gift gift-' + color;
-    gift.style.left = point.x + 'px';
-    gift.style.top = point.y + 'px';
-    gift.style.setProperty('--gift-size', 10 + (index % 3) * 2 + 'px');
-    sky.append(gift);
-    const fall = (compact.matches ? 66 : 94) + (index % 3) * 12;
-    const turn = index % 2 === 0 ? 1 : -1;
-    const animation = gift.animate([
-      { transform: 'translate(-50%, -50%) rotate(0deg)', opacity: 0, offset: 0 },
-      { transform: `translate(calc(-50% - 8px), calc(-50% - 8px)) rotate(${20 * turn}deg)`, opacity: 1, offset: .23 },
-      { transform: `translate(calc(-50% - 14px), calc(-50% + ${fall * .45}px)) rotate(${75 * turn}deg)`, opacity: 1, offset: .67 },
-      { transform: `translate(calc(-50% - 18px), calc(-50% + ${fall}px)) rotate(${145 * turn}deg)`, opacity: 0, offset: 1 },
-    ], { delay, duration: 1_350 + index * 95 });
-    animation.finished.then(() => gift.remove(), () => gift.remove());
+  function resumeFlight() {
+    clearTimeout(timer);
+    if (!flying && !motion.matches && !document.hidden) {
+      timer = setTimeout(fly, Math.max(0, nextFlight - performance.now()));
+    }
   }
 
   function fly() {
-    if (!sleigh.complete) {
+    if (!sleighImage.complete || !village.complete) {
       scheduleFlight(500);
       return;
     }
-    if (!sleigh.naturalWidth) return;
+    if (!sleighImage.naturalWidth || !village.naturalWidth) return;
     const width = sky.clientWidth;
     const { offsetWidth: sleighWidth, offsetHeight: sleighHeight } = sleigh;
-    const duration = compact.matches ? 6_000 : 7_000;
     const height = compact.matches ? 22 : 33;
-    const trajectory = Array.from({ length: 9 }, (_, index) => {
-      const offset = index / 8;
-      return {
-        offset,
-        x: width - (width + sleighWidth) * offset,
-        y: height + 7 * Math.cos(offset * 2 * Math.PI) - 6 * offset,
-      };
+    const positionAt = (offset) => ({
+      x: width - (width + sleighWidth) * offset,
+      y: height + 7 * Math.cos(offset * 2 * Math.PI) - 6 * offset,
     });
+    const trajectory = Array.from({ length: 9 }, (_, index) => ({ offset: index / 8, ...positionAt(index / 8) }));
     flying = true;
     const flight = sleigh.animate(trajectory.map(({ offset, x, y }) => ({
       offset, opacity: 1, transform: `translate(${x}px, ${y}px)`,
-    })), { duration });
-    for (const [index, color] of GIFT_COLORS.entries()) {
-      const { x, y, offset } = trajectory[index + 2];
-      dropGift(color, index, { x: x + sleighWidth * .91, y: y + sleighHeight * .22 }, duration * offset);
-    }
-    flight.finished.then(() => {
+    })), { duration: FLIGHT_DURATION });
+    const legMotion = animateReindeer(sleigh, sleighImage);
+    animateGifts(sky, village, (release) => {
+      const { x, y } = positionAt(release);
+      return { x: x + sleighWidth * .91, y: y + sleighHeight * .22 };
+    }, FLIGHT_DURATION);
+    const finishFlight = () => {
+      legMotion.forEach((animation) => animation.cancel());
       flying = false;
       scheduleFlight(FLIGHT_PAUSE);
-    }, () => {
-      flying = false;
-    });
+    };
+    flight.finished.then(finishFlight, finishFlight);
   }
 
   function updateMotion() {
@@ -96,6 +87,6 @@ export function startWinter() {
 
   motion.addEventListener('change', updateMotion);
   compact.addEventListener('change', updateSnow);
-  document.addEventListener('visibilitychange', () => scheduleFlight(FIRST_FLIGHT_DELAY));
+  document.addEventListener('visibilitychange', resumeFlight);
   updateMotion();
 }

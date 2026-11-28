@@ -64,13 +64,10 @@ button:disabled { cursor: default; }
 .hero-text { position: relative; z-index: 1; padding: .5rem 0 0 clamp(0rem, 1.25vw, 1.375rem); }
 h1 {
   margin: 0;
-  max-width: 100%;
   color: var(--snow);
-  font: 400 clamp(3.7rem, 6.75vw, 7.15rem)/.98 var(--display);
-  letter-spacing: -.065em;
-  text-shadow: 0 4px 30px #061a15;
+  font: 400 clamp(2.8rem, 5vw, 5.8rem)/1 var(--display);
 }
-h1 em { color: var(--gold); font-weight: inherit; }
+.gingerbread-title { display: block; width: min(100%, 42rem); height: auto; }
 .hero p { margin: 1rem 0 0; color: #eedbc1; max-width: 31rem; font-size: clamp(.97rem, 1.37vw, 1.2rem); }
 .winter-scene {
   position: relative;
@@ -98,8 +95,16 @@ h1 em { color: var(--gold); font-weight: inherit; }
   height: auto;
   opacity: 0;
 }
+.sleigh-art { position: relative; display: block; width: 100%; height: auto; }
+.reindeer-legs {
+  position: absolute;
+  inset: 0;
+  background: var(--sleigh-image) 0 0 / 100% 100% no-repeat;
+}
 .falling-gift {
   position: absolute;
+  top: 0;
+  left: 0;
   width: var(--gift-size);
   aspect-ratio: 1;
   border-radius: 19%;
@@ -313,7 +318,7 @@ select:invalid, ::placeholder { color: #756457; opacity: 1; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: clamp(1.55rem, 4vw, 3rem); }
   .hero-text { text-align: center; padding: 0; }
   .hero p { margin: .75rem auto 0; }
-  h1 { font-size: clamp(3.2rem, 11.6vw, 5.85rem); }
+  .gingerbread-title { margin-inline: auto; }
   .winter-scene { margin: -1.3rem -.95rem -.8rem; padding-top: 3.25rem; }
   .village { margin-top: -3%; }
   .postcard { width: 100%; padding: clamp(1.25rem, 4.55vw, 2.35rem); }
@@ -321,7 +326,6 @@ select:invalid, ::placeholder { color: #756457; opacity: 1; }
 @media (max-width: 370px) {
   .wordmark { gap: .3rem; font-size: .9rem; }
   .progress { font-size: .75rem; padding: .35rem .55rem; }
-  h1 { font-size: 2.9rem; }
   .tabs button { font-size: .88rem; }
 }
 @media (prefers-reduced-motion: reduce) {
